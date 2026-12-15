@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -44,6 +45,11 @@ class LakeStore(Protocol):
     def upsert_rows(self, table: str, rows: Sequence[Mapping[str, Any]], schema: TableSchema, key: str) -> int:
         """Insert rows, replacing any row with the same key value; creates the table on first use. Returns rows sent."""
 
+    def replace_rows(self, table: str, rows: Sequence[Mapping[str, Any]], schema: TableSchema, column: str,
+                     values: Sequence[str]) -> int:
+        """Atomically swap every row whose column is in values for the given rows (which must all carry one of
+        those values); an empty rows list just removes them. Creates the table on first use. Returns rows sent."""
+
     def read_rows(self, table: str, columns: Sequence[str] | None = None) -> list[dict[str, Any]]:
         """All rows of a table as dicts (only the named columns if given); a table that doesn't exist yet is empty."""
 
@@ -60,6 +66,19 @@ def validate_relative_path(path: str) -> str:
     if any(part in ("", ".", "..") for part in path.split("/")):
         raise LakeError(f"Lake path {path!r} has an empty, '.' or '..' segment")
     return path
+
+
+# Values used in a replace_rows filter: plain ids only, so they can be written into the filter safely.
+_SAFE_FILTER_VALUE = re.compile(r"^[A-Za-z0-9_.:\-]{1,200}$")
+
+
+def validate_filter_values(values: Sequence[str]) -> list[str]:
+    # Return the distinct values sorted, rejecting anything that isn't a plain id (letters, digits, - _ . :).
+    unique = sorted(set(values))
+    bad = [v for v in unique if not isinstance(v, str) or not _SAFE_FILTER_VALUE.match(v)]
+    if bad:
+        raise LakeError(f"Filter values must be plain ids (letters, digits, - _ . :); got {bad[:5]}")
+    return unique
 
 
 def validate_schema(schema: TableSchema, key: str) -> None:

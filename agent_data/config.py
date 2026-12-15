@@ -1,5 +1,5 @@
 # One settings object for agent_data. PLATFORM_PROFILE (local / aws / azure) picks a default backend for
-# every component; a per-component env var (LAKE_URI, SEARCH_BACKEND, EMBEDDER, LLM_PROVIDER, AGENT_RUNNER)
+# every component; a per-component env var (LAKE_URI, PARSER, SEARCH_BACKEND, EMBEDDER, LLM_PROVIDER, AGENT_RUNNER)
 # overrides just that one, so mixes like "AWS lake + Azure search" work.
 # Values come from the environment (K8s secrets in production) and, for local dev, a gitignored .env file.
 # Env var names match the older genai/ package (SNOWFLAKE_*, PGVECTOR_*, LLM_*) so existing secrets work as-is.
@@ -22,6 +22,7 @@ SearchBackend = Literal["pgvector", "azure_ai_search"]
 Embedder = Literal["local", "azure_openai"]
 LLMProviderName = Literal["anthropic", "openai", "azure_openai"]
 AgentRunnerName = Literal["native", "langgraph"]
+ParserName = Literal["html_bs4", "docling"]
 
 # Where the local profile keeps its lake tables: a gitignored .lake/ folder at the repo root.
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -109,6 +110,7 @@ class AgentDataSettings(BaseSettings):
 
     platform_profile: Profile = "local"
     lake_uri: str | None = None
+    parser: ParserName | None = None
     search_backend: SearchBackend | None = None
     embedder: Embedder | None = None
     llm_provider: LLMProviderName | None = None
@@ -120,7 +122,7 @@ class AgentDataSettings(BaseSettings):
     embedding: EmbeddingEnv = Field(default_factory=EmbeddingEnv)
     edgar: EdgarEnv = Field(default_factory=EdgarEnv)
 
-    @field_validator("platform_profile", "search_backend", "embedder", "llm_provider", "agent_runner",
+    @field_validator("platform_profile", "parser", "search_backend", "embedder", "llm_provider", "agent_runner",
                      mode="before")
     @classmethod
     def _normalise_choice(cls, value: Any, info: Any) -> Any:
@@ -146,6 +148,7 @@ class ProfileDefaults(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     lake_uri: str | None
+    parser: ParserName
     search_backend: SearchBackend
     embedder: Embedder
     llm_provider: LLMProviderName
@@ -154,13 +157,15 @@ class ProfileDefaults(BaseModel):
 
 # What each profile means. The aws lake lives in an S3 bucket whose name Terraform generates, so the deploy
 # passes it in as LAKE_URI (agent-data-config ConfigMap); azure gets its ADLS default when that storage exists.
+# Every profile parses with html_bs4: on SEC HTML it beat Docling on speed and table quality (ADR 0012);
+# PARSER=docling switches any profile over once the docling extra is installed.
 PROFILE_DEFAULTS: dict[str, ProfileDefaults] = {
-    "local": ProfileDefaults(lake_uri=LOCAL_LAKE_URI, search_backend="pgvector", embedder="local",
-                             llm_provider="anthropic", agent_runner="native"),
-    "aws": ProfileDefaults(lake_uri=None, search_backend="pgvector", embedder="local",
-                           llm_provider="anthropic", agent_runner="native"),
-    "azure": ProfileDefaults(lake_uri=None, search_backend="azure_ai_search", embedder="azure_openai",
-                             llm_provider="azure_openai", agent_runner="native"),
+    "local": ProfileDefaults(lake_uri=LOCAL_LAKE_URI, parser="html_bs4", search_backend="pgvector",
+                             embedder="local", llm_provider="anthropic", agent_runner="native"),
+    "aws": ProfileDefaults(lake_uri=None, parser="html_bs4", search_backend="pgvector",
+                           embedder="local", llm_provider="anthropic", agent_runner="native"),
+    "azure": ProfileDefaults(lake_uri=None, parser="html_bs4", search_backend="azure_ai_search",
+                             embedder="azure_openai", llm_provider="azure_openai", agent_runner="native"),
 }
 
 
@@ -171,6 +176,7 @@ class ResolvedComponents(BaseModel):
 
     profile: Profile
     lake_uri: str | None
+    parser: ParserName
     search_backend: SearchBackend
     embedder: Embedder
     llm_provider: LLMProviderName
@@ -197,6 +203,7 @@ def resolve_components(settings: AgentDataSettings) -> ResolvedComponents:
     return ResolvedComponents(
         profile=settings.platform_profile,
         lake_uri=settings.lake_uri or defaults.lake_uri,
+        parser=settings.parser or defaults.parser,
         search_backend=settings.search_backend or defaults.search_backend,
         embedder=settings.embedder or defaults.embedder,
         llm_provider=settings.llm_provider or defaults.llm_provider,

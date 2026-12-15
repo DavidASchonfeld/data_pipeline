@@ -32,6 +32,7 @@ def test_factories_pick_the_profile_backends(clean_env, profile):
     clean_env.setenv("PLATFORM_PROFILE", profile)
     s = _settings()
     defaults = PROFILE_DEFAULTS[profile]
+    assert platform.get_parser(s).backend == defaults.parser
     assert platform.get_embedder(s).backend == defaults.embedder
     assert platform.get_search_index(s).backend == defaults.search_backend
     assert platform.get_llm(s).backend == defaults.llm_provider
@@ -90,3 +91,11 @@ def test_unregistered_backend_raises_config_error(monkeypatch):
     monkeypatch.delitem(platform.EMBEDDER_BACKENDS, "local")
     with pytest.raises(ConfigError, match="No embedder backend named 'local'"):
         platform.get_embedder(_settings())
+
+
+def test_parser_factory_returns_real_parsers_and_honours_the_override(clean_env):
+    # Both parsers are built (not stubs); Docling's library is only imported when it actually parses.
+    assert platform.get_parser(_settings()).is_stub is False
+    clean_env.setenv("PARSER", "docling")
+    parser = platform.get_parser(_settings())
+    assert (parser.backend, parser.is_stub) == ("docling", False)

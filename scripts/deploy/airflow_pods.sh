@@ -1093,15 +1093,16 @@ step_setup_ml_venv() {
                 echo 'numpy<2 installed.'
             fi
 
-            # agent_data (Bronze ingest runner): reinstall from the source baked into the image at /opt/agent_data_src,
-            # so this self-heals without PyPI access to the private package
+            # agent_data (Bronze ingest + Silver parse runners): reinstall from the source baked into the image at
+            # /opt/agent_data_src, so this self-heals without PyPI access to the private package. beautifulsoup4 is
+            # checked too, so a venv missing the Silver parser's dependency is repaired instead of skipped.
             if kubectl exec airflow-scheduler-0 -n airflow-my-namespace -- \
-                /opt/ml-venv/bin/pip show agent-data deltalake obstore > /dev/null 2>&1; then
+                /opt/ml-venv/bin/pip show agent-data deltalake obstore beautifulsoup4 > /dev/null 2>&1; then
                 echo 'agent_data already installed — skipping'
             else
-                echo 'Installing agent_data[lake,edgar] into ml-venv...' &&
+                echo 'Installing agent_data[lake,edgar,parse] into ml-venv...' &&
                 kubectl exec airflow-scheduler-0 -n airflow-my-namespace -- \
-                    /opt/ml-venv/bin/pip install --no-cache-dir \"/opt/agent_data_src[lake,edgar]\" &&
+                    /opt/ml-venv/bin/pip install --no-cache-dir \"/opt/agent_data_src[lake,edgar,parse]\" &&
                 echo 'agent_data installed.'
             fi
 

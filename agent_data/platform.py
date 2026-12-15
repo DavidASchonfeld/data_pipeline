@@ -1,5 +1,5 @@
 # The factories: the only place that turns settings into concrete backends. Call sites ask for
-# get_embedder() / get_search_index() / ... and never import an adapter class, so swapping a backend is a
+# get_parser() / get_embedder() / get_search_index() / ... and never import an adapter class, so swapping a backend is a
 # config change. Each registry maps a backend name to a loader; a loader imports its adapter lazily, so an
 # optional dependency is only needed when that backend is actually chosen.
 # Backends that aren't built yet return a StubBackend placeholder; each later stage replaces one line here.
@@ -40,6 +40,24 @@ def _delta_lake(settings: AgentDataSettings) -> Any:
 LAKE_BACKENDS: dict[str, Loader] = {
     "delta": _delta_lake,
 }
+def _bs4_parser(settings: AgentDataSettings) -> Any:
+    # The BeautifulSoup HTML parser (needs the parse extra only when it actually parses something).
+    from agent_data.engine.parse.html_bs4 import Bs4HtmlParser  # lazy, like every adapter
+
+    return Bs4HtmlParser()
+
+
+def _docling_parser(settings: AgentDataSettings) -> Any:
+    # Docling's HTML reader (needs the docling extra only when it actually parses something).
+    from agent_data.engine.parse.docling import DoclingHtmlParser  # lazy, like every adapter
+
+    return DoclingHtmlParser()
+
+
+PARSER_BACKENDS: dict[str, Loader] = {
+    "html_bs4": _bs4_parser,
+    "docling": _docling_parser,
+}
 EMBEDDER_BACKENDS: dict[str, Loader] = {
     "local": _stub("embedder", "local", lambda s: s.embedding),
     "azure_openai": _stub("embedder", "azure_openai", lambda s: s.embedding),
@@ -62,6 +80,12 @@ AGENT_RUNNER_BACKENDS: dict[str, Loader] = {
 def get_lake(settings: AgentDataSettings | None = None) -> Any:
     # Return the lake store (Delta tables at the resolved LAKE_URI).
     return _build("lake", "delta", LAKE_BACKENDS, settings)
+
+
+def get_parser(settings: AgentDataSettings | None = None) -> Any:
+    # Return the document parser that turns raw files into headings, paragraphs and Markdown tables.
+    s = settings or load_settings()
+    return _build("parser", resolve_components(s).parser, PARSER_BACKENDS, s)
 
 
 def get_embedder(settings: AgentDataSettings | None = None) -> Any:
@@ -91,6 +115,7 @@ def get_agent_runner(settings: AgentDataSettings | None = None) -> Any:
 # Every factory by component name, so tests and health checks can walk all of them in one loop.
 FACTORIES: dict[str, Callable[[AgentDataSettings | None], Any]] = {
     "lake": get_lake,
+    "parser": get_parser,
     "embedder": get_embedder,
     "search_index": get_search_index,
     "llm": get_llm,

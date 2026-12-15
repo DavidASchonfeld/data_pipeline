@@ -1,8 +1,9 @@
-# EDGAR Documents DAG (Bronze ingest)
+# EDGAR Documents DAG (Bronze ingest + Silver parse)
 
-The `edgar_documents` DAG copies each company's yearly SEC report (the 10-K) into the **Bronze** layer of the lake, exactly as the SEC published it. "Bronze" is the first, untouched layer. Later steps parse it (Silver) and split it into searchable chunks (Gold).
+The `edgar_documents` DAG copies each company's yearly SEC report (the 10-K) into the **Bronze** layer of the lake, exactly as the SEC published it. It then parses each new report into the **Silver** layer: clean headings, paragraphs and tables, each labelled with the 10-K section it belongs to. "Bronze" is the first, untouched layer and "Silver" the cleaned one. A later step splits Silver into searchable chunks (Gold).
 
-- **Code:** [dag_edgar_documents.py](../../airflow/dags/agent_data_dags/dag_edgar_documents.py) → runner [run_bronze.py](../../agent_data/domains/edgar/run_bronze.py)
+- **Code:** [dag_edgar_documents.py](../../airflow/dags/agent_data_dags/dag_edgar_documents.py) → runners [run_bronze.py](../../agent_data/domains/edgar/run_bronze.py) then [run_silver.py](../../agent_data/domains/edgar/run_silver.py)
+- **Tasks:** `ingest_bronze` → `parse_silver` (the parse runs even if one download failed, so everything that did land gets parsed)
 - **Schedule:** Sundays 05:00 ET, created **paused**, one run at a time
 - **Scope:** 25 companies across 11 sectors × fiscal years 2023–2025, forms 10-K and 10-K/A ([companies.py](../../agent_data/domains/edgar/companies.py))
 
@@ -30,9 +31,56 @@ flowchart TD
     S --> C
     C --> V[Verify Bronze:<br/>every file has a sidecar,<br/>landed log rows = files]
     V --> J[Print one JSON summary<br/>the task's return value]
+    J --> NEXT([next task: <b>parse_silver</b><br/>see Silver below])
 ```
 
 A rerun follows the same path but stops at **"Already in ingestion_log?"** for every filing. It makes one cheap "list filings" call per company and **downloads nothing**.
+
+---
+
+## Silver: from raw HTML to labelled sections
+
+```mermaid
+flowchart TD
+    B([ingest_bronze finished]) --> R[Airflow task <b>parse_silver</b><br/>starts the runner in /opt/ml-venv]
+    R --> N{Which Bronze filings<br/>are new or changed?}
+    N -- none --> Z([nothing to do: rerun finishes in seconds])
+    N -- some --> F[For each filing, read its raw HTML]
+    F --> H{Bytes match Bronze's<br/>SHA-256 fingerprint?}
+    H -- no --> Q1[quarantine:<br/><b>hash_mismatch</b>]
+    H -- yes --> P[Parse into elements<br/>headings · paragraphs · tables as Markdown<br/>drop page numbers and running headers]
+    P --> E{Any text?}
+    E -- no --> Q2[quarantine:<br/><b>empty_document</b> or <b>parse_failed</b>]
+    E -- yes --> S[Find the numbered Items<br/>Item 1, 1A, 1B … 7, 7A, 8 … 16]
+    S --> K{Item 1A <i>and</i> Item 7<br/>found with a real body?}
+    K -- no --> Q3[quarantine:<br/><b>missing_item_1a / _7 / _1a_7</b>]
+    K -- yes --> OK[<b>parsed</b>: write every element<br/>labelled with its Item]
+    Q1 & Q2 & Q3 --> QR[(silver/filings row<br/>status = quarantined + reason<br/>no elements)]
+    OK --> PR[(silver/filings row = parsed<br/>+ silver/filing_elements rows)]
+    QR & PR --> V[Verify Silver:<br/>every Bronze filing parsed or quarantined,<br/>every table is Markdown]
+    V --> J[Print one JSON summary]
+```
+
+**What "quarantined" means:** the filing is set aside, not deleted. Its raw HTML stays in Bronze, `silver/filings` says why, and it gets no elements, so search never sees a half-understood report. A quarantine doesn't fail the task (it's a data outcome, listed in the summary); a broken lake or a crash does.
+
+### How a 10-K is split into its Items
+
+```mermaid
+flowchart LR
+    subgraph doc["One 10-K, in reading order"]
+        direction TB
+        C["Cover page"] --> T["Table of contents<br/><i>(a table, so never a section start)</i>"]
+        T --> I1["<b>Item 1.</b> Business"] --> I1A["<b>Item 1A.</b> Risk Factors"]
+        I1A --> D1["…"] --> I7["<b>Item 7.</b> MD&A"] --> I7A["<b>Item 7A.</b> Market Risk"] --> D2["…"]
+    end
+    I1A -. "every element until the<br/>next Item heading" .-> L1["section_code = 1A"]
+    I7 -.-> L2["section_code = 7"]
+```
+
+- **Headings vs prose:** "Item 1A. Risk Factors" is a heading; "see Item 1A of this report" is a sentence and is ignored.
+- **Duplicates:** if an Item appears twice, the copy with the longer body wins.
+- **Reports that point elsewhere:** some long reports (JPMorgan's, for one) write *"Item 7: see pages 50–150"* instead of the section itself. Their pages carry a running header such as "Management's discussion and analysis", so for Items 1A and 7 I take the pages under that header. `silver/filings.sections_from_running_headers` shows when this was used.
+- **Tables:** stored as Markdown with one column per year, e.g. `| Net income | $93,736 | $96,995 |`.
 
 ---
 
@@ -48,8 +96,12 @@ flowchart LR
         subgraph tables["Delta tables"]
             FR[("bronze/filings_raw<br/>one row per stored file")]
             IL[("bronze/ingestion_log<br/>one row per filing handled:<br/>landed or skipped")]
+            SF[("silver/filings<br/>one row per Bronze filing:<br/>parsed or quarantined + reason")]
+            SE[("silver/filing_elements<br/>one row per heading, paragraph<br/>or Markdown table, with its Item")]
         end
     end
+    FR -- parsed into --> SF
+    SF -. its elements .-> SE
     H1 -. described by .-> J1
     FR -. points at .-> H1
     IL -. points at .-> H1
@@ -61,6 +113,10 @@ flowchart LR
 | Sidecar | `.htm.json` next to it | Where it came from, its dates, and a SHA-256 fingerprint (`content_sha256`) to prove the bytes are unchanged |
 | `bronze/filings_raw` | Delta table | The catalog of stored files that the Silver parser reads next |
 | `bronze/ingestion_log` | Delta table | The record of every filing handled: `landed`, or `skipped` with a `skip_reason` (`non_html`, `invalid_document_name`, `no_primary_document`) |
+| `silver/filings` | Delta table | One row per Bronze filing: `parsed` or `quarantined` with a `quarantine_reason`, the parser and version used, the Items found, and element/table counts |
+| `silver/filing_elements` | Delta table | One row per element of a parsed filing, in reading order (`seq`): `kind` (heading / paragraph / table), `text` (Markdown for tables), `section_code` and `section_title` |
+
+A filing is parsed again only when its bytes change or the parser (or its version) changes, so reruns parse nothing. When it is, all of its element rows are swapped in one Delta commit, so no stale rows are left behind.
 
 Raw files sit **outside** the Delta table folders on purpose. Delta's cleanup command (VACUUM) deletes any file in a table folder that its log doesn't know about.
 
@@ -119,9 +175,13 @@ flowchart LR
 
 | Where | Command |
 |---|---|
-| Airflow (live) | Unpause `edgar_documents`, or trigger it with `{"dry_run": true}` to preview what it would fetch. Unpausing immediately starts the most recent scheduled slot (normal Airflow behaviour with `catchup=False`), so the first load begins right away |
+| Airflow (live) | Unpause `edgar_documents`, or trigger it with `{"dry_run": true}` to preview what it would fetch (Silver is skipped). Unpausing immediately starts the most recent scheduled slot (normal Airflow behaviour with `catchup=False`), so the first load begins right away |
+| Airflow, Silver only | Trigger with `{"silver_only": true}` to parse without calling the SEC; add `"reparse": true` to parse every filing again (e.g. after a parser change) |
 | Laptop (local profile, writes `./.lake`) | `.venv/bin/python -m agent_data.domains.edgar.run_bronze --tickers AAPL --years 2024` |
 | Preview only | `… run_bronze --dry-run` |
 | Audit Bronze | `… run_bronze --verify-only --deep` (re-hashes every stored file) |
+| Laptop Silver | `.venv/bin/python -m agent_data.domains.edgar.run_silver` (parses new/changed filings in `./.lake`) |
+| Audit Silver | `… run_silver --verify-only` |
+| Look around | [notebooks/silver_explorer.ipynb](../../notebooks/silver_explorer.ipynb) (`make notebook-setup` once; outputs are stripped on commit) |
 
 SEC fair-access rules: a User-Agent with a contact email (`EDGAR_CONTACT_EMAIL`), and never more than 10 requests per second. The client stays at 8, and its setting can't be raised above 10.

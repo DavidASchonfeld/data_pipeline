@@ -9,9 +9,7 @@
 from __future__ import annotations
 
 import argparse
-import json
 import logging
-import os
 import sys
 import uuid
 from collections.abc import Sequence
@@ -25,6 +23,7 @@ from agent_data.domains.edgar.bronze import ingest, known_accessions, verify_bro
 from agent_data.domains.edgar.companies import COMPANIES, DEFAULT_FISCAL_YEARS, Company
 from agent_data.domains.edgar.discover import discover_new_filings
 from agent_data.domains.edgar.sec_client import SecClient
+from agent_data.engine._shared.cli import exit_now, print_summary
 from agent_data.engine._shared.errors import AgentDataError, IngestError
 from agent_data.engine.lake.base import LakeStore
 
@@ -91,18 +90,8 @@ def main(argv: Sequence[str] | None = None, *, lake: LakeStore | None = None,
     except AgentDataError as exc:
         # Known failure (config, lake, SEC): report it in the same JSON shape so the DAG can always parse it.
         result = {"mode": "error", "ok": False, "error": f"{type(exc).__name__}: {exc}"}
-    print(json.dumps(result, default=str, sort_keys=True))
+    print_summary(result)
     return 0 if result["ok"] else 1
-
-
-def exit_now(code: int) -> None:
-    # Flush every output, then end the process at once. All lake writes are already committed by now; skipping
-    # native-library teardown avoids a rare hang in pyarrow's thread-pool shutdown at interpreter exit, which
-    # would otherwise leave the Airflow task stuck until its timeout.
-    sys.stdout.flush()
-    sys.stderr.flush()
-    logging.shutdown()
-    os._exit(code)
 
 
 if __name__ == "__main__":

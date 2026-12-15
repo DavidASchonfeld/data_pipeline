@@ -21,7 +21,7 @@ Navigate all project documentation from here. Each link goes to the single sourc
 |----------|---------------|
 | [Data Source Guide](DATA_SOURCE_GUIDE.md) | How to add, edit, remove, or replace a data source (API → Kafka → Snowflake → dbt → Dashboard) |
 | [GenAI Overview](GENAI_OVERVIEW.md) | Plain-English explanation of the AI layer: what it will do and what's built so far |
-| [EDGAR Documents DAG](agent_data/EDGAR_DOCUMENTS_DAG.md) | Diagrams of the Bronze ingest: how new SEC 10-K filings are found, stored with SHA-256 sidecars, logged, and verified |
+| [EDGAR Documents DAG](agent_data/EDGAR_DOCUMENTS_DAG.md) | Diagrams of the Bronze ingest and Silver parse: how new SEC 10-K filings are found, stored with SHA-256 sidecars, then split into labelled Items and Markdown tables (or quarantined with a reason) |
 
 ---
 
@@ -95,7 +95,7 @@ Navigate all project documentation from here. Each link goes to the single sourc
 
 | Document | What it covers |
 |----------|---------------|
-| [Architecture Decisions](decisions/README.md) | Why each major design choice was made (ADRs 0001–0005), in plain language |
+| [Architecture Decisions](decisions/README.md) | Why each major design choice was made (ADRs 0001–0012), in plain language |
 | [Third-Party Notices](../THIRD_PARTY_NOTICES.md) | Every third-party library, image, dataset, and API used, with its license — the project's attribution and proof-of-right-to-use record |
 | [License Texts](../licenses/README.md) | Full upstream license texts for the components listed in the notices file |
 

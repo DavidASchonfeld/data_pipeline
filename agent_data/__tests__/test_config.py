@@ -35,6 +35,7 @@ def test_each_profile_resolves_to_its_defaults(clean_env, profile):
     resolved = resolve_components(_settings())
     defaults = PROFILE_DEFAULTS[profile]
     assert resolved.profile == profile
+    assert resolved.parser == defaults.parser
     assert resolved.search_backend == defaults.search_backend
     assert resolved.embedder == defaults.embedder
     assert resolved.llm_provider == defaults.llm_provider
@@ -65,6 +66,19 @@ def test_override_beats_profile_default(clean_env):
     assert resolved.agent_runner == "langgraph"
     assert resolved.lake_uri == "s3://My-Bucket/lake"   # case kept: bucket names are case-sensitive
     assert resolved.embedder == "local"                 # untouched components keep the profile default
+
+
+def test_every_profile_parses_with_bs4_unless_parser_is_overridden(clean_env):
+    # html_bs4 beat Docling on SEC HTML (ADR 0012), so it's every profile's default; PARSER switches it.
+    assert {d.parser for d in PROFILE_DEFAULTS.values()} == {"html_bs4"}
+    clean_env.setenv("PARSER", " Docling ")
+    assert resolve_components(_settings()).parser == "docling"
+
+
+def test_unknown_parser_raises_config_error(clean_env):
+    clean_env.setenv("PARSER", "pdfminer")
+    with pytest.raises(ConfigError, match="PARSER"):
+        _settings()
 
 
 def test_blank_override_means_use_the_default(clean_env):

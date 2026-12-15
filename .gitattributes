@@ -1,0 +1,3 @@
+# Notebooks go through nbstripout on commit, so outputs and run counters never reach git (see `make notebook-setup`).
+*.ipynb filter=nbstripout
+*.ipynb diff=ipynb

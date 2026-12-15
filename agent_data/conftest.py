@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 # Every env var name agent_data reads, directly or by prefix.
-_EXACT = ("PLATFORM_PROFILE", "LAKE_URI", "SEARCH_BACKEND", "EMBEDDER", "LLM_PROVIDER", "AGENT_RUNNER")
+_EXACT = ("PLATFORM_PROFILE", "LAKE_URI", "SEARCH_BACKEND", "EMBEDDER", "LLM_PROVIDER", "AGENT_RUNNER", "PARSER")
 _PREFIXES = ("SNOWFLAKE_", "PGVECTOR_", "LLM_", "EMBEDDING_", "EDGAR_")
 
 

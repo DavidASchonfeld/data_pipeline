@@ -103,6 +103,46 @@ ruff
     (full text retained separately in ruff-LICENSE.txt, which also carries the
     notices of the linters whose rules ruff re-implements)
 
+soupsieve  (agent_data [parse], via beautifulsoup4)
+    Copyright (c) 2018 - 2026 Isaac Muse
+
+nbstripout  (agent_data [dev]: strips notebook outputs on commit)
+    Copyright (c) 2015 Min RK, Florian Rathgeber, Michael McNeil Forbes
+
+jsonschema, jsonschema-specifications, referencing, rpds-py  (agent_data [dev], via nbformat)
+    Copyright (c) 2013-2023 Julian Berman
+
+attrs  (agent_data [dev], via jsonschema)
+    Copyright (c) 2015 Hynek Schlawack and the attrs contributors
+
+platformdirs  (agent_data [dev], via jupyter_core)
+    Copyright (c) 2010-202x The platformdirs developers
+
+debugpy  (agent_data [notebook], via ipykernel)
+    Copyright (c) Microsoft Corporation
+
+executing, pure_eval, stack_data  (agent_data [notebook], via ipython)
+    Copyright (c) 2019 Alex Hall
+
+jedi, parso  (agent_data [notebook], via ipython)
+    Copyright (c) 2013-2017 David Halter and others
+
+wcwidth  (agent_data [notebook], via prompt_toolkit)
+    Copyright (c) 2014 Jeff Quast
+
+six, pytz  (agent_data [notebook], via pandas / python-dateutil)
+    Copyright (c) 2010-2024 Benjamin Peterson; Copyright (c) 2003-2019 Stuart Bishop
+
+docling-slim, docling-core  (agent_data [docling], optional)
+    Copyright (c) 2024 International Business Machines
+
+filetype, jsonref, langcodes, latex2mathml, markdown-it-py, mdurl, pluggy, rich, tabulate, typer, PyYAML,
+annotated-types  (agent_data [docling], optional, via docling-slim / docling-core)
+    Copyright (c) 2016 Tomás Aparicio; (C) 2013 Chase Sterling; (C) 2021 Robyn Speer; Ronie Martinez;
+    (c) 2020 ExecutableBookProject; (c) 2015 Vitaly Puzrin, Alex Kocharin; (c) 2015 holger krekel;
+    (c) 2020 Will McGugan; (c) 2011-2020 Sergey Astanin and contributors; (c) 2019 Sebastián Ramírez;
+    (c) 2017-2021 Ingy döt Net; (c) 2022 the annotated-types contributors
+
 ================================================================================
 BSD 3-Clause  —  full text in BSD-3-Clause.txt
 ================================================================================
@@ -152,6 +192,30 @@ Uvicorn
 Click
     Copyright 2014 Pallets
 
+nbformat, jupyter_core, traitlets  (agent_data [dev], via nbstripout)
+    Copyright (c) 2001-2015 IPython Development Team; Copyright (c) 2015- Jupyter Development Team
+
+fastjsonschema  (agent_data [dev], via nbformat)
+    Copyright (c) 2018, Michal Horejsek
+
+ipykernel, ipython, jupyter_client, matplotlib-inline, comm  (agent_data [notebook])
+    Copyright (c) 2001-present IPython Development Team; Copyright (c) 2022 Jupyter
+
+pyzmq  (agent_data [notebook], via jupyter_client)
+    Copyright (c) 2009-2012, Brian Granger, Min Ragan-Kelley
+    (its wheel bundles libzmq, MPL-2.0 — see the MPL-2.0 section)
+
+psutil  (agent_data [notebook], via ipykernel)
+    Copyright (c) 2009, Jay Loden, Dave Daeschler, Giampaolo Rodola
+
+prompt_toolkit, nest-asyncio2  (agent_data [notebook], via ipython / ipykernel)
+    Copyright (c) 2014, Jonathan Slenders; Copyright (c) 2018-2020, Ewald de Wit
+
+lxml  (agent_data [docling], optional, via docling-slim)
+    Copyright (c) 2004 Infrae. All rights reserved.
+    (full texts retained in lxml-LICENSE.txt and lxml-LICENSES.txt; its binary wheels bundle zlib, libxml2,
+    libxslt, libexslt and GNU libiconv — libiconv is LGPL-2.1, see that section)
+
 ================================================================================
 Apache License 2.0  —  full text in Apache-2.0.txt
 ================================================================================
@@ -188,6 +252,15 @@ Components under Apache-2.0:
                                  pyarrow-NOTICE.txt — they carry the notices of the libraries
                                  bundled into the Arrow C++ core)
 
+tornado  (agent_data [notebook], via ipykernel)
+    Copyright The Tornado Authors
+
+asttokens  (agent_data [notebook], via ipython)
+    Copyright Grist Labs
+
+doclang  (agent_data [docling], optional, via docling-core)
+    Copyright the doclang authors
+
 ================================================================================
 BSD 2-Clause  —  full text in BSD-2-Clause.txt
 ================================================================================
@@ -197,6 +270,12 @@ import-linter
 
 grimp
     Copyright (c) 2018, David Seddon
+
+decorator  (agent_data [notebook], via ipython)
+    Copyright (c) 2005-2026, Michele Simionato
+
+appnope  (agent_data [notebook], macOS only, via ipykernel)
+    Copyright (c) 2013, Min Ragan-Kelley
 
 ================================================================================
 PSF-2.0 (Python Software Foundation License)  —  full text in typing_extensions-LICENSE.txt
@@ -219,6 +298,12 @@ colored, option-ext (Rust crates compiled into the deltalake wheel)
     Upstream crate authors (best-effort; listed in deltalake's SBOM). Used
     unmodified as part of the upstream binary wheel — not redistributed.
 
+libzmq (bundled inside the pyzmq wheel; agent_data [notebook])
+    Copyright (c) the ZeroMQ authors. Used unmodified as shipped in the pyzmq wheel.
+
+tqdm  (agent_data [docling], optional; MPL-2.0 AND MIT)
+    Copyright (c) 2013 noamraph, and the tqdm developers
+
 ================================================================================
 PostgreSQL License  —  full text in PostgreSQL.txt
 ================================================================================
@@ -235,6 +320,10 @@ LGPL-2.1  —  full text in LGPL-2.1.txt
 chardet
     Copyright (c) Dan Blanchard, Ian Cordasco, and contributors
     (originally authored by Mark Pilgrim). Used as an unmodified pip dependency.
+
+GNU libiconv (statically linked inside the lxml binary wheel; agent_data [docling], optional only)
+    Copyright (C) Free Software Foundation, Inc. Used unmodified, exactly as the lxml project ships it;
+    lxml is not part of the default install (the html_bs4 parser uses Python's built-in html.parser).
 
 ================================================================================
 LGPL-3.0  —  full text in LGPL-3.0.txt
@@ -266,3 +355,29 @@ Terraform
     infrastructure. Forbidden: offering Terraform itself as a competing
     commercial service. OpenTofu (MPL-2.0) is a drop-in fork if a fully open
     license is preferred.
+
+================================================================================
+ISC  —  full text in ISC.txt
+================================================================================
+
+pexpect, ptyprocess  (agent_data [notebook], via ipython, Linux/macOS)
+    Copyright (c) 2013-2014, Pexpect development team
+
+shellingham  (agent_data [docling], optional, via typer)
+    Copyright (c) 2018, Tzu-ping Chung
+
+================================================================================
+MIT-CMU (Historical Permission Notice)  —  full text in pillow-LICENSE.txt
+================================================================================
+
+Pillow  (agent_data [docling], optional, via docling-core)
+    Copyright (c) 1997-2011 by Secret Labs AB; (c) 1995-2011 by Fredrik Lundh and contributors;
+    (c) 2010 by Jeffrey 'Alex' Clark and contributors. pillow-LICENSE.txt also carries the notices of the
+    image libraries bundled in its wheels (FreeType is used under its FreeType License, not GPL-2.0).
+
+================================================================================
+PSF-2.0  —  defusedxml's own text in defusedxml-LICENSE.txt
+================================================================================
+
+defusedxml  (agent_data [docling], optional, via docling-core)
+    Copyright (c) 2013-2017 by Christian Heimes

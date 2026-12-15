@@ -168,3 +168,52 @@ def test_bad_uris_are_config_problems(bad):
 
 def test_cloud_table_uri_joins_with_slash():
     assert DeltaLakeStore("s3://b/lake")._table_uri("bronze/t") == "s3://b/lake/bronze/t"
+
+
+# ── replace_rows: swap every row for some key values in one commit ──────────────────────────────────────────
+
+GROUP_SCHEMA = {"id": "string", "grp": "string", "n": "int64"}
+
+
+def _group_rows(lake):
+    # The table's rows as sorted (id, grp, n) tuples, for easy comparison.
+    return sorted((r["id"], r["grp"], r["n"]) for r in lake.read_rows("t"))
+
+
+def test_replace_rows_creates_the_table_then_swaps_only_the_named_groups(lake):
+    rows = [{"id": f"a{i}", "grp": "a", "n": i} for i in range(3)] + [{"id": "b0", "grp": "b", "n": 0}]
+    assert lake.replace_rows("t", rows, GROUP_SCHEMA, "grp", ["a", "b"]) == 4
+    # Group "a" shrinks from three rows to one; group "b" is untouched.
+    assert lake.replace_rows("t", [{"id": "a9", "grp": "a", "n": 9}], GROUP_SCHEMA, "grp", ["a"]) == 1
+    assert _group_rows(lake) == [("a9", "a", 9), ("b0", "b", 0)]
+
+
+def test_replace_rows_with_no_rows_removes_the_group(lake):
+    lake.replace_rows("t", [{"id": "a0", "grp": "a", "n": 0}, {"id": "b0", "grp": "b", "n": 0}],
+                      GROUP_SCHEMA, "grp", ["a", "b"])
+    assert lake.replace_rows("t", [], GROUP_SCHEMA, "grp", ["a"]) == 0
+    assert _group_rows(lake) == [("b0", "b", 0)]
+
+
+def test_replace_rows_on_a_missing_table_with_no_rows_creates_nothing(lake):
+    assert lake.replace_rows("t", [], GROUP_SCHEMA, "grp", ["a"]) == 0
+    assert lake.read_rows("t") == []
+    assert lake.replace_rows("t", [], GROUP_SCHEMA, "grp", []) == 0
+
+
+def test_replace_rows_rejects_rows_outside_the_replaced_groups(lake):
+    with pytest.raises(LakeError, match="outside the replaced set"):
+        lake.replace_rows("t", [{"id": "c0", "grp": "c", "n": 0}], GROUP_SCHEMA, "grp", ["a"])
+
+
+@pytest.mark.parametrize("bad", ["a'); DROP", "has space", "", "x" * 201])
+def test_replace_rows_rejects_unsafe_filter_values(lake, bad):
+    with pytest.raises(LakeError, match="plain ids"):
+        lake.replace_rows("t", [], GROUP_SCHEMA, "grp", [bad])
+
+
+def test_replace_rows_rejects_an_unknown_or_unsafe_filter_column(lake):
+    with pytest.raises(LakeError, match="not in the table schema"):
+        lake.replace_rows("t", [], GROUP_SCHEMA, "missing", ["a"])
+    with pytest.raises(LakeError, match="plain identifier"):
+        lake.replace_rows("t", [], {**GROUP_SCHEMA, "a b": "string"}, "a b", ["a"])

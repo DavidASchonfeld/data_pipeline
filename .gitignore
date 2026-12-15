@@ -44,3 +44,9 @@ scripts/deploy_status.md
 # packaging metadata created by `pip install -e .`
 *.egg-info/
 build/
+# Lambda zips — Terraform rebuilds them from terraform/lambda/*.py on every plan/apply, so they're build output
+terraform/lambda/*.zip
+# Azurite (local Azure Storage emulator) state files — machine-local and contain my home folder path
+__azurite_db_*.json
+__blobstorage__/
+__queuestorage__/

@@ -78,7 +78,7 @@ This file lists every third-party tool, library, container image, dataset, and e
 
 ## Python — agent_data package (`pyproject.toml`)
 
-Versions are the ones I license-checked on 2026-11-23 (the `[lake]` additions and `[edgar]` were checked the same day, including the Rust crates compiled into the obstore wheel: 242 crates, all permissive — MIT / Apache-2.0 / BSD / ISC / Zlib / Unicode-3.0 / CC0 / BSL-1.0 (the Boost license, not the Business Source License); no copyleft); `pyproject.toml` holds the allowed ranges. Extras install only when requested (e.g. `pip install -e ".[lake]"`).
+Versions are the ones I license-checked on 2026-11-23 (the `[lake]` additions and `[edgar]` were checked the same day, including the Rust crates compiled into the obstore wheel: 242 crates, all permissive — MIT / Apache-2.0 / BSD / ISC / Zlib / Unicode-3.0 / CC0 / BSL-1.0 (the Boost license, not the Business Source License); no copyleft); `pyproject.toml` holds the allowed ranges. Extras install only when requested (e.g. `pip install -e ".[lake]"`). The `[parse]`, `[docling]` and `[notebook]` extras and `nbstripout` were checked on 2026-11-24 from each package's metadata and bundled licence files (for lxml and Pillow, the libraries compiled into their wheels too).
 
 | Library | Version | License | Used by | Project |
 |---|---|---|---|---|
@@ -94,6 +94,27 @@ Versions are the ones I license-checked on 2026-11-23 (the `[lake]` additions an
 | urllib3 | 2.7.0 | MIT | `[edgar]` (via requests; retry adapter) | https://github.com/urllib3/urllib3 |
 | idna | 3.14 | BSD-3-Clause | `[edgar]` (via requests) | https://github.com/kjd/idna |
 | charset-normalizer | 3.4.7 | MIT | `[edgar]` (via requests) | https://github.com/jawah/charset_normalizer |
+| beautifulsoup4 | 4.14.3 | MIT | `[parse]` (Silver HTML parser, with Python's built-in html.parser) | https://www.crummy.com/software/BeautifulSoup/ |
+| soupsieve | 2.8.4 | MIT | `[parse]` (via beautifulsoup4) | https://github.com/facelessuser/soupsieve |
+| docling-slim (HTML format only) | 2.152.0 | MIT | `[docling]`, optional second parser; not installed on the live box | https://github.com/docling-project/docling |
+| docling-core | 2.108.0 | MIT | `[docling]` (via docling-slim) | https://github.com/docling-project/docling-core |
+| doclang | 0.10.1 | Apache-2.0 | `[docling]` (via docling-core) | https://www.doclang.ai/ |
+| lxml | 6.1.3 | BSD-3-Clause; wheel bundles **LGPL-2.1** libiconv | `[docling]` only (via docling-slim) | https://lxml.de |
+| Pillow | 12.3.0 | MIT-CMU | `[docling]` (via docling-core) | https://github.com/python-pillow/Pillow |
+| numpy | 1.26.4 (`<2`, matches ml-venv) | BSD-3-Clause | `[docling]` (via docling-core) | https://numpy.org |
+| pandas | 2.3.3 | BSD-3-Clause | `[docling]` (via docling-core), `[notebook]` | https://pandas.pydata.org |
+| defusedxml | 0.7.1 | PSF-2.0 | `[docling]` (via docling-core) | https://github.com/tiran/defusedxml |
+| tqdm | 4.70.1 | MPL-2.0 AND MIT | `[docling]` (via docling-slim) | https://github.com/tqdm/tqdm |
+| shellingham | 1.5.4 | ISC | `[docling]` (via typer) | https://github.com/sarugaku/shellingham |
+| filetype, jsonref, langcodes, latex2mathml, markdown-it-py, mdurl, pluggy, rich, tabulate, typer, PyYAML, annotated-types, python-dateutil, pytz, tzdata, Pygments | see `licenses/COPYRIGHT-NOTICES.txt` | MIT / BSD / Apache-2.0 (python-dateutil: Apache-2.0 + BSD-3-Clause) | `[docling]` (transitive) | listed in `licenses/COPYRIGHT-NOTICES.txt` |
+| nbstripout | 0.9.2 | MIT | `[dev]` (git filter that strips notebook outputs before every commit) | https://github.com/kynan/nbstripout |
+| nbformat, jupyter_core, traitlets, fastjsonschema | 5.11.1 / 5.9.1 / 5.16.1 / 2.22.3 | BSD-3-Clause | `[dev]` (via nbstripout) | https://jupyter.org |
+| jsonschema, jsonschema-specifications, referencing, rpds-py, attrs, platformdirs | 4.26.0 / 2025.9.1 / 0.37.0 / 0.30.0 / 26.1.0 / 4.10.0 | MIT | `[dev]` (via nbformat) | https://github.com/python-jsonschema/jsonschema |
+| ipykernel, ipython, jupyter_client, matplotlib-inline, comm | 7.3.0 / 8.39.0 / 8.10.0 / 0.2.2 / 0.2.3 | BSD-3-Clause | `[notebook]` (Jupyter kernel for `notebooks/`) | https://ipython.org |
+| pyzmq | 27.3.0 | BSD-3-Clause; wheel bundles **MPL-2.0** libzmq | `[notebook]` (via jupyter_client) | https://github.com/zeromq/pyzmq |
+| tornado | 6.5.10 | Apache-2.0 | `[notebook]` (via ipykernel) | https://www.tornadoweb.org |
+| debugpy, jedi, parso, executing, pure_eval, stack_data, wcwidth, asttokens, decorator, prompt_toolkit, nest-asyncio2, psutil, appnope | see `licenses/COPYRIGHT-NOTICES.txt` | MIT / BSD / Apache-2.0 | `[notebook]` (transitive) | listed in `licenses/COPYRIGHT-NOTICES.txt` |
+| pexpect, ptyprocess | 4.9.0 / 0.7.0 | ISC | `[notebook]` (via ipython) | https://github.com/pexpect/pexpect |
 | snowflake-connector-python | 4.8.0 | Apache-2.0 | `[snowflake]` | https://github.com/snowflakedb/snowflake-connector-python |
 | cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | `[snowflake]`, `[dev]` | https://github.com/pyca/cryptography |
 | FastAPI | 0.162.5 | MIT | `[api]` | https://github.com/fastapi/fastapi |
@@ -157,7 +178,8 @@ Versions are the ones I license-checked on 2026-11-23 (the `[lake]` additions an
 Most dependencies above are permissive (MIT / BSD / Apache-2.0) and only require retaining the copyright notice and license text (drop them in `licenses/`). A few warrant a closer look:
 
 - **chardet — LGPL-2.1** and **psycopg2 — LGPL-3.0.** LGPL is "weak copyleft." Using these as unmodified, separately-installed libraries (the normal pip case) is generally fine and does not impose copyleft on this project's own code. The obligations would only bite if these libraries were modified or statically bundled into a redistributed binary. Note: `psycopg2-binary` ships precompiled; an alternative is the equally-LGPL `psycopg2` source build — license is the same either way.
-- **certifi — MPL-2.0** (and two small MPL-2.0 Rust crates, `colored` and `option-ext`, compiled into the `deltalake` wheel). MPL is file-level weak copyleft: obligations apply only to modified MPL files that are distributed. I use these unmodified via pip and do not redistribute them, so nothing applies to this project's code.
+- **certifi — MPL-2.0** (plus libzmq inside the pyzmq wheel and tqdm, both used only by optional extras, and two small MPL-2.0 Rust crates, `colored` and `option-ext`, compiled into the `deltalake` wheel). MPL is file-level weak copyleft: obligations apply only to modified MPL files that are distributed. I use these unmodified via pip and do not redistribute them, so nothing applies to this project's code.
+- **lxml's bundled GNU libiconv — LGPL-2.1** (only in the optional `[docling]` extra). lxml's prebuilt wheels statically link libiconv. I use it unmodified, exactly as lxml ships it, and it is not part of the default or live install: the default `html_bs4` parser deliberately uses Python's built-in `html.parser` instead of lxml (same text output on the test filings, about 1.5x slower). If Docling ever becomes a default, revisit this (e.g. lxml built from source against the system libiconv).
 - **busybox — GPL-2.0.** Only used as an unmodified upstream init-container image to fix directory permissions. Running an unmodified image is permitted; do not modify and redistribute it. If GPL presence is undesirable even at the image level, swap it for an `alpine` or `postgres` image to run the same `chmod`/`chown`.
 - **Terraform — BUSL-1.1.** The Business Source License permits normal use (provisioning your own infrastructure) but forbids offering Terraform itself as a competing commercial service. If a fully open license is preferred, **OpenTofu** (MPL-2.0) is a drop-in fork.
 - **Open-Meteo — CC BY 4.0.** The data requires **attribution** and is free for **non-commercial** use; commercial use needs a paid plan. Make sure the dashboard credits Open-Meteo and that the usage tier matches the intended use.

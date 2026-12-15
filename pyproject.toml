@@ -29,14 +29,25 @@ dependencies = [
 lake = ["deltalake>=1.0,<2", "obstore>=0.11,<1", "pyarrow>=16"]
 # The SEC EDGAR HTTP client (requests + its built-in retry adapter).
 edgar = ["requests>=2.32,<3"]
+# HTML parsing for the Silver layer: BeautifulSoup with Python's built-in html.parser (lxml is left out on
+# purpose: its prebuilt wheels bundle LGPL-licensed libiconv, and html.parser gives the same text here).
+parse = ["beautifulsoup4>=4.12,<5"]
+# Optional: Docling's HTML reader as a second parser (PARSER=docling). docling-slim with only its HTML format
+# has no torch or ML models; it isn't installed on the live box (html_bs4 is the default everywhere, ADR 0012).
+# Note: it pulls lxml, whose prebuilt wheels bundle LGPL-2.1 libiconv (used unmodified, see THIRD_PARTY_NOTICES).
+docling = ["docling-slim[format-html]>=2.150,<3", "numpy<2"]
+# Exploration notebooks (notebooks/): a Jupyter kernel for VS Code/Jupyter plus pandas for tables.
+notebook = ["ipykernel>=6.29", "pandas>=2.1"]
 # The one Snowflake connection helper (RSA key-pair login).
 snowflake = ["snowflake-connector-python>=3.10,<5", "cryptography>=42"]
 # The HTTP API and the server that runs it.
 api = ["fastapi>=0.115", "uvicorn>=0.30"]
 # Everything needed to test and lint this package locally and in CI.
 dev = [
-    "agent-data[api,lake,edgar]",
+    "agent-data[api,lake,edgar,parse]",
     "cryptography>=42",
+    # Strips notebook outputs before every commit (git filter installed by `make test`).
+    "nbstripout>=0.7",
     "pytest>=8",
     "import-linter>=2.1",
     "ruff>=0.6",
@@ -69,14 +80,23 @@ source_modules = ["agent_data.engine.lake.base"]
 forbidden_modules = ["agent_data.engine.lake.delta_store", "deltalake", "obstore", "pyarrow"]
 
 [[tool.importlinter.contracts]]
+name = "Interfaces stay library-free: the parser interface never imports an adapter or a parsing library"
+type = "forbidden"
+source_modules = ["agent_data.engine.parse.base", "agent_data.engine.parse._text"]
+forbidden_modules = ["agent_data.engine.parse.html_bs4", "agent_data.engine.parse.docling", "bs4", "docling",
+                     "docling_core"]
+
+[[tool.importlinter.contracts]]
 name = "Domain code reaches backends through interfaces and platform factories, never a concrete adapter"
 type = "forbidden"
 source_modules = ["agent_data.domains"]
-forbidden_modules = ["agent_data.engine.lake.delta_store"]
+forbidden_modules = ["agent_data.engine.lake.delta_store", "agent_data.engine.parse.html_bs4",
+                     "agent_data.engine.parse.docling"]
 # Going through agent_data.platform (which picks the adapter from config) is the intended path, so allow that.
 allow_indirect_imports = true
 # Tests may build a real adapter on a temp folder to exercise the domain end to end.
-ignore_imports = ["agent_data.domains.**.__tests__.** -> agent_data.engine.lake.delta_store"]
+ignore_imports = ["agent_data.domains.**.__tests__.** -> agent_data.engine.lake.delta_store",
+                  "agent_data.domains.**.__tests__.** -> agent_data.engine.parse.html_bs4"]
 
 # ── Linting (ruff), scoped to agent_data so older code isn't affected ───────────────────────────────────────
 [tool.ruff]

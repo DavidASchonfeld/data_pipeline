@@ -1,4 +1,4 @@
-.PHONY: test test-all test-agent-data lint-layers venv-reset
+.PHONY: test test-all test-agent-data lint-layers venv-reset notebook-setup
 
 VENV := .venv
 PYTHON := $(VENV)/bin/python3
@@ -16,6 +16,7 @@ $(VENV)/bin/python3:
 $(AGENT_DATA_STAMP): pyproject.toml | $(VENV)/bin/python3
 	$(PIP) install -q --upgrade pip
 	$(PIP) install -q -e ".[dev]"
+	$(VENV)/bin/nbstripout --install --attributes .gitattributes  # git strips notebook outputs on every commit
 	touch $@
 
 # run all offline tests — safe any time, no API key needed
@@ -36,6 +37,12 @@ test-agent-data: $(AGENT_DATA_STAMP)
 # check the layer rules in pyproject.toml (engine never imports domains/config/platform; no genai or frameworks)
 lint-layers: $(AGENT_DATA_STAMP)
 	$(VENV)/bin/lint-imports
+
+# one-time setup for the exploration notebooks: a Jupyter kernel in .venv (pick ".venv" as the kernel in VS Code)
+# and the output-stripping git filter; outputs stay in your local copy but are never committed
+notebook-setup: $(AGENT_DATA_STAMP)
+	$(PIP) install -q -e ".[dev,notebook]"
+	$(VENV)/bin/nbstripout --install --attributes .gitattributes
 
 # clean slate: delete .venv and rebuild it from scratch — only needed if the environment looks broken
 venv-reset:

@@ -13,7 +13,7 @@ from typing import Any
 
 from agent_data.engine._shared.errors import LakeError, require_extra
 from agent_data.engine._shared.logging import get_logger, log_event
-from agent_data.engine.lake.base import TableSchema, validate_relative_path, validate_schema
+from agent_data.engine.lake.base import TableSchema, validate_filter_values, validate_relative_path, validate_schema
 
 _log = get_logger(__name__)
 
@@ -119,6 +119,31 @@ class DeltaLakeStore:
         log_event(_log, "lake_upsert", table=table, rows=data.num_rows)
         return data.num_rows
 
+    def replace_rows(self, table: str, rows: Sequence[Mapping[str, Any]], schema: TableSchema, column: str,
+                     values: Sequence[str]) -> int:
+        # Swap all rows for these values (e.g. every element of a re-parsed filing) in ONE Delta commit, so a
+        # re-parse that yields fewer rows leaves no stale ones behind and readers never see a half-replaced set.
+        validate_schema(schema, column)
+        if not column.isidentifier():
+            raise LakeError(f"Filter column {column!r} must be a plain identifier")
+        wanted = validate_filter_values(values)
+        if not wanted:
+            return 0
+        stray = {row.get(column) for row in rows} - set(wanted)
+        if stray:
+            outside = sorted(map(str, stray))[:5]
+            raise LakeError(f"Rows for table {table!r} have {column} values outside the replaced set: {outside}")
+        data = _to_arrow(rows, schema, table)
+        table_uri = self._table_uri(table)
+        if not self._table_exists(table_uri):
+            if rows:
+                self._create_table(table_uri, data, table)
+            return data.num_rows
+        predicate = f"{column} IN ({', '.join(repr(v) for v in wanted)})"
+        self._overwrite_where(table_uri, data, predicate, table)
+        log_event(_log, "lake_replace", table=table, rows=data.num_rows, keys=len(wanted))
+        return data.num_rows
+
     def read_rows(self, table: str, columns: Sequence[str] | None = None) -> list[dict[str, Any]]:
         # Load a whole table (or some columns) as dicts; tables here are small catalogs, not bulk data.
         deltalake = require_extra("deltalake", "lake")
@@ -198,6 +223,12 @@ class DeltaLakeStore:
             .merge(source=data, predicate=f"t.{key} = s.{key}", source_alias="s", target_alias="t")
             .when_matched_update_all().when_not_matched_insert_all().execute()
         ), "merge into table", table)
+
+    def _overwrite_where(self, table_uri: str, data: Any, predicate: str, table: str) -> None:
+        # Overwrite only the rows matching the predicate (delta-rs "replaceWhere"), as one atomic commit.
+        deltalake = require_extra("deltalake", "lake")
+        self._run(lambda: deltalake.write_deltalake(table_uri, data, mode="overwrite", predicate=predicate,
+                                                    storage_options=self._delta_options()), "replace rows in", table)
 
     def _run(self, fn: Any, action: str, target: str) -> Any:
         # Call a storage library and turn any failure into one LakeError with the action, target and an access hint.

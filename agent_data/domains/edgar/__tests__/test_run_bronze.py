@@ -91,14 +91,6 @@ def test_dry_run_and_verify_only_are_mutually_exclusive():
         run_bronze.parse_args(["--dry-run", "--verify-only"])
 
 
-def test_exit_now_flushes_then_ends_the_process_with_the_code(monkeypatch):
-    calls = []
-    monkeypatch.setattr(run_bronze.os, "_exit", lambda code: calls.append(("exit", code)))
-    monkeypatch.setattr(run_bronze.logging, "shutdown", lambda: calls.append(("logging", None)))
-    run_bronze.exit_now(1)
-    assert calls == [("logging", None), ("exit", 1)]
-
-
 def test_module_entry_point_exits_cleanly_in_a_real_subprocess(tmp_path):
     # End to end: python -m ... must return promptly with the JSON line and the right exit code.
     import os
